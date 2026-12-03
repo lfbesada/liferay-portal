@@ -11,7 +11,6 @@ import com.liferay.launch.entry.permission.LaunchEntryPermission;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
-import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.TestInfo;
@@ -26,7 +25,6 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.junit.AfterClass;
 import org.junit.Assert;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -44,19 +42,6 @@ public class ContentPageEditorDisplayContextTest {
 	public static final LiferayUnitTestRule liferayUnitTestRule =
 		LiferayUnitTestRule.INSTANCE;
 
-	@BeforeClass
-	public static void setUpClass() {
-		Mockito.when(
-			_launchEntryPermissionSnapshot.get()
-		).thenReturn(
-			_launchEntryPermission
-		);
-
-		ReflectionTestUtil.setFieldValue(
-			ContentPageEditorDisplayContext.class,
-			"_launchEntryPermissionSnapshot", _launchEntryPermissionSnapshot);
-	}
-
 	@AfterClass
 	public static void tearDownClass() {
 		_designLibraryUtilMockedStatic.close();
@@ -65,12 +50,16 @@ public class ContentPageEditorDisplayContextTest {
 
 	@Test
 	@TestInfo("LPD-117064")
-	public void testGetAddToLaunchAsset() throws Exception {
+	public void testGetAddLaunchEntryOptions() throws Exception {
+		ReflectionTestUtil.setFieldValue(
+			_contentPageEditorDisplayContext, "_launchEntryPermission",
+			_launchEntryPermission);
 		ReflectionTestUtil.setFieldValue(
 			_contentPageEditorDisplayContext, "themeDisplay", _themeDisplay);
 
-		_testGetAddToLaunchAssetWithAddPermission();
-		_testGetAddToLaunchAssetWithoutAddPermission();
+		_testGetAddLaunchEntryOptionsEnabled();
+		_testGetAddLaunchEntryOptionsWithinLaunchSet();
+		_testGetAddLaunchEntryOptionsWithoutAddPermission();
 	}
 
 	@Test
@@ -128,11 +117,38 @@ public class ContentPageEditorDisplayContextTest {
 				new Class<?>[0]));
 	}
 
-	private void _testGetAddToLaunchAssetWithAddPermission() {
+	private PermissionChecker _setUpThemeDisplay(Layout layout) {
+		PermissionChecker permissionChecker = Mockito.mock(
+			PermissionChecker.class);
+
+		Mockito.when(
+			_themeDisplay.getLayout()
+		).thenReturn(
+			layout
+		);
+
+		Mockito.when(
+			_themeDisplay.getPermissionChecker()
+		).thenReturn(
+			permissionChecker
+		);
+
+		return permissionChecker;
+	}
+
+	private void _testGetAddLaunchEntryOptionsEnabled() {
 		long classPK = RandomTestUtil.randomLong();
 		long plid = RandomTestUtil.randomLong();
 
 		Layout layout = Mockito.mock(Layout.class);
+
+		PermissionChecker permissionChecker = _setUpThemeDisplay(layout);
+
+		Mockito.when(
+			_launchEntryPermission.hasAddPermission(permissionChecker)
+		).thenReturn(
+			true
+		);
 
 		Mockito.when(
 			layout.getClassPK()
@@ -146,57 +162,58 @@ public class ContentPageEditorDisplayContextTest {
 			plid
 		);
 
-		Mockito.when(
-			layout.isDraftLayout()
-		).thenReturn(
-			true
-		);
+		Assert.assertEquals(
+			HashMapBuilder.<String, Object>put(
+				"enabled", true
+			).put(
+				"payload",
+				HashMapBuilder.<String, Object>put(
+					"className", Layout.class.getName()
+				).put(
+					"classPK", classPK
+				).put(
+					"classVersion", String.valueOf(plid)
+				).build()
+			).build(),
+			ReflectionTestUtil.invoke(
+				_contentPageEditorDisplayContext, "_getAddLaunchEntryOptions",
+				new Class<?>[0]));
+	}
+
+	private void _testGetAddLaunchEntryOptionsWithinLaunchSet() {
+		Layout layout = Mockito.mock(Layout.class);
+
+		_setUpThemeDisplay(layout);
 
 		Mockito.when(
-			_themeDisplay.getLayout()
+			layout.getLaunchSetId()
 		).thenReturn(
-			layout
-		);
-
-		PermissionChecker permissionChecker = Mockito.mock(
-			PermissionChecker.class);
-
-		Mockito.when(
-			_themeDisplay.getPermissionChecker()
-		).thenReturn(
-			permissionChecker
-		);
-
-		Mockito.when(
-			_launchEntryPermission.hasAddPermission(permissionChecker)
-		).thenReturn(
-			true
+			RandomTestUtil.randomLong()
 		);
 
 		Assert.assertEquals(
 			HashMapBuilder.<String, Object>put(
-				"className", Layout.class.getName()
-			).put(
-				"classPK", classPK
-			).put(
-				"classVersion", String.valueOf(plid)
+				"enabled", false
 			).build(),
 			ReflectionTestUtil.invoke(
-				_contentPageEditorDisplayContext, "_getAddToLaunchAsset",
+				_contentPageEditorDisplayContext, "_getAddLaunchEntryOptions",
 				new Class<?>[0]));
 	}
 
-	private void _testGetAddToLaunchAssetWithoutAddPermission() {
+	private void _testGetAddLaunchEntryOptionsWithoutAddPermission() {
 		Mockito.when(
 			_launchEntryPermission.hasAddPermission(
-				_themeDisplay.getPermissionChecker())
+				_setUpThemeDisplay(Mockito.mock(Layout.class)))
 		).thenReturn(
 			false
 		);
 
-		Assert.assertNull(
+		Assert.assertEquals(
+			HashMapBuilder.<String, Object>put(
+				"enabled", false
+			).build(),
 			ReflectionTestUtil.invoke(
-				_contentPageEditorDisplayContext, "_getAddToLaunchAsset",
+				_contentPageEditorDisplayContext, "_getAddLaunchEntryOptions",
 				new Class<?>[0]));
 	}
 
@@ -250,8 +267,6 @@ public class ContentPageEditorDisplayContextTest {
 			DesignLibraryUtil.class);
 	private static final LaunchEntryPermission _launchEntryPermission =
 		Mockito.mock(LaunchEntryPermission.class);
-	private static final Snapshot<LaunchEntryPermission>
-		_launchEntryPermissionSnapshot = Mockito.mock(Snapshot.class);
 	private static final MockedStatic<StyleBookEntryProviderUtil>
 		_styleBookEntryProviderUtilMockedStatic = Mockito.mockStatic(
 			StyleBookEntryProviderUtil.class);
