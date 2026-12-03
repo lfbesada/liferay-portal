@@ -258,14 +258,14 @@ function ToolbarBody({className}: {className?: string}) {
 						icon={icon}
 						label={publishButtonLabel}
 						onAddToLaunch={
-							config.addToLaunchAsset &&
+							config.addLaunchEntryOptions.enabled &&
 							config.layoutType === LAYOUT_TYPES.content &&
 							!config.isCMS &&
-							!config.singleSegmentsExperienceMode &&
-							!isLaunchSetDraft()
+							!config.singleSegmentsExperienceMode
 								? () => {
 										openAddToLaunchModal(
-											config.addToLaunchAsset!
+											config.addLaunchEntryOptions
+												.payload!
 										);
 									}
 								: undefined

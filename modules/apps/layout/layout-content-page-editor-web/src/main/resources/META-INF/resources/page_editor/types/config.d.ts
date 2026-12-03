@@ -7,6 +7,12 @@ import type {AddToLaunchAsset} from '@liferay/launch-web';
 
 import type {LayoutType} from '../app/config/constants/layoutTypes';
 import type {SidebarPanel} from './SidebarPanel';
+
+export interface AddLaunchEntryOptions {
+	enabled: boolean;
+	payload?: AddToLaunchAsset;
+}
+
 export interface Config {
 	actionableInfoItemSelectorURL: string;
 	addFragmentCollectionURL: string;
@@ -15,11 +21,11 @@ export interface Config {
 	addFragmentEntryLinkURL: string;
 	addFragmentEntryLinksURL: string;
 	addItemURL: string;
+	addLaunchEntryOptions: AddLaunchEntryOptions;
 	addPortletURL: string;
 	addRuleURL: string;
 	addSegmentsExperienceURL: string;
 	addStepperFragmentEntryLinkURL: string;
-	addToLaunchAsset: AddToLaunchAsset | null;
 
 	assetCategoryTreeNodeItemSelectorURL: string;
 
