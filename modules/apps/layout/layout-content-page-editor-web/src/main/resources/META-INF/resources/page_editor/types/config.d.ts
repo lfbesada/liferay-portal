@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
+import type {AddToLaunchAsset} from '@liferay/launch-web';
+
 import type {LayoutType} from '../app/config/constants/layoutTypes';
 import type {SidebarPanel} from './SidebarPanel';
 export interface Config {
@@ -17,6 +19,7 @@ export interface Config {
 	addRuleURL: string;
 	addSegmentsExperienceURL: string;
 	addStepperFragmentEntryLinkURL: string;
+	addToLaunchAsset: AddToLaunchAsset | null;
 
 	assetCategoryTreeNodeItemSelectorURL: string;
 
@@ -194,7 +197,6 @@ export interface Config {
 	layoutConversionWarningMessages: string[] | null;
 	layoutExternalReferenceCode: string;
 	layoutItemSelectorURL: String;
-	layoutName: string;
 	layoutType: LayoutType;
 	lookAndFeelURL: string;
 	mappingFieldsURL: string;
