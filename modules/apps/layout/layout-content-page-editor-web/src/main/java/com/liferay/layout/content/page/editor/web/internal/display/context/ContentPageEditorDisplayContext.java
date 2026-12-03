@@ -37,6 +37,7 @@ import com.liferay.item.selector.criteria.image.criterion.ImageItemSelectorCrite
 import com.liferay.item.selector.criteria.info.item.criterion.InfoItemItemSelectorCriterion;
 import com.liferay.item.selector.criteria.url.criterion.URLItemSelectorCriterion;
 import com.liferay.item.selector.criteria.video.criterion.VideoItemSelectorCriterion;
+import com.liferay.launch.entry.permission.LaunchEntryPermission;
 import com.liferay.layout.admin.constants.LayoutAdminPortletKeys;
 import com.liferay.layout.admin.constants.LayoutScreenNavigationEntryConstants;
 import com.liferay.layout.content.page.editor.constants.ContentPageEditorPortletKeys;
@@ -90,6 +91,7 @@ import com.liferay.portal.kernel.model.LayoutConstants;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.model.Theme;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.LiferayPortletURL;
 import com.liferay.portal.kernel.portlet.LiferayWindowState;
 import com.liferay.portal.kernel.portlet.PortletURLFactory;
@@ -292,6 +294,8 @@ public class ContentPageEditorDisplayContext {
 				getFragmentEntryActionURL(
 					"/layout_content_page_editor" +
 						"/add_stepper_fragment_entry_link")
+			).put(
+				"addToLaunchAsset", _getAddToLaunchAsset()
 			).put(
 				"assetCategoryTreeNodeItemSelectorURL",
 				_getAssetCategoryTreeNodeItemSelectorURL()
@@ -1274,6 +1278,34 @@ public class ContentPageEditorDisplayContext {
 		}
 
 		return infoItemSelectorURL.toString();
+	}
+
+	private Map<String, Object> _getAddToLaunchAsset() {
+		LaunchEntryPermission launchEntryPermission =
+			_launchEntryPermissionSnapshot.get();
+
+		if ((launchEntryPermission == null) ||
+			!launchEntryPermission.hasAddPermission(
+				themeDisplay.getPermissionChecker())) {
+
+			return null;
+		}
+
+		Layout layout = themeDisplay.getLayout();
+
+		long classPK = layout.getPlid();
+
+		if (layout.isDraftLayout()) {
+			classPK = layout.getClassPK();
+		}
+
+		return HashMapBuilder.<String, Object>put(
+			"className", Layout.class.getName()
+		).put(
+			"classPK", classPK
+		).put(
+			"classVersion", String.valueOf(layout.getPlid())
+		).build();
 	}
 
 	private String _getAssetCategoryTreeNodeItemSelectorURL() {
@@ -2368,6 +2400,10 @@ public class ContentPageEditorDisplayContext {
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ContentPageEditorDisplayContext.class);
+
+	private static final Snapshot<LaunchEntryPermission>
+		_launchEntryPermissionSnapshot = new Snapshot<>(
+			ContentPageEditorDisplayContext.class, LaunchEntryPermission.class);
 
 	private final ContentManager _contentManager;
 	private final List<ContentPageEditorSidebarPanel>
