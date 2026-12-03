@@ -91,7 +91,6 @@ import com.liferay.portal.kernel.model.LayoutConstants;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.model.Theme;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
-import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.portlet.LiferayPortletURL;
 import com.liferay.portal.kernel.portlet.LiferayWindowState;
 import com.liferay.portal.kernel.portlet.PortletURLFactory;
@@ -181,6 +180,7 @@ public class ContentPageEditorDisplayContext {
 		InfoItemServiceRegistry infoItemServiceRegistry,
 		InfoSearchClassMapperRegistry infoSearchClassMapperRegistry,
 		ItemSelector itemSelector, JSONFactory jsonFactory, Language language,
+		LaunchEntryPermission launchEntryPermission,
 		LayoutLocalService layoutLocalService,
 		LayoutLockManager layoutLockManager,
 		LayoutPageTemplateEntryLocalService layoutPageTemplateEntryLocalService,
@@ -208,6 +208,7 @@ public class ContentPageEditorDisplayContext {
 		_itemSelector = itemSelector;
 		_jsonFactory = jsonFactory;
 		this.language = language;
+		_launchEntryPermission = launchEntryPermission;
 		_layoutLocalService = layoutLocalService;
 		this.layoutLockManager = layoutLockManager;
 		this.layoutPageTemplateEntryLocalService =
@@ -282,6 +283,8 @@ public class ContentPageEditorDisplayContext {
 				getFragmentEntryActionURL(
 					"/layout_content_page_editor/add_item")
 			).put(
+				"addLaunchEntryOptions", _getAddLaunchEntryOptions()
+			).put(
 				"addPortletURL",
 				getFragmentEntryActionURL(
 					"/layout_content_page_editor/add_portlet")
@@ -294,8 +297,6 @@ public class ContentPageEditorDisplayContext {
 				getFragmentEntryActionURL(
 					"/layout_content_page_editor" +
 						"/add_stepper_fragment_entry_link")
-			).put(
-				"addToLaunchAsset", _getAddToLaunchAsset()
 			).put(
 				"assetCategoryTreeNodeItemSelectorURL",
 				_getAssetCategoryTreeNodeItemSelectorURL()
@@ -1273,31 +1274,30 @@ public class ContentPageEditorDisplayContext {
 		return infoItemSelectorURL.toString();
 	}
 
-	private Map<String, Object> _getAddToLaunchAsset() {
-		LaunchEntryPermission launchEntryPermission =
-			_launchEntryPermissionSnapshot.get();
-
-		if ((launchEntryPermission == null) ||
-			!launchEntryPermission.hasAddPermission(
-				themeDisplay.getPermissionChecker())) {
-
-			return null;
-		}
-
+	private Map<String, Object> _getAddLaunchEntryOptions() {
 		Layout layout = themeDisplay.getLayout();
 
-		long classPK = layout.getPlid();
+		if ((layout.getLaunchSetId() != 0) ||
+			(_launchEntryPermission == null) ||
+			!_launchEntryPermission.hasAddPermission(
+				themeDisplay.getPermissionChecker())) {
 
-		if (layout.isDraftLayout()) {
-			classPK = layout.getClassPK();
+			return HashMapBuilder.<String, Object>put(
+				"enabled", false
+			).build();
 		}
 
 		return HashMapBuilder.<String, Object>put(
-			"className", Layout.class.getName()
+			"enabled", true
 		).put(
-			"classPK", classPK
-		).put(
-			"classVersion", String.valueOf(layout.getPlid())
+			"payload",
+			HashMapBuilder.<String, Object>put(
+				"className", Layout.class.getName()
+			).put(
+				"classPK", layout.getClassPK()
+			).put(
+				"classVersion", String.valueOf(layout.getPlid())
+			).build()
 		).build();
 	}
 
@@ -2394,10 +2394,6 @@ public class ContentPageEditorDisplayContext {
 	private static final Log _log = LogFactoryUtil.getLog(
 		ContentPageEditorDisplayContext.class);
 
-	private static final Snapshot<LaunchEntryPermission>
-		_launchEntryPermissionSnapshot = new Snapshot<>(
-			ContentPageEditorDisplayContext.class, LaunchEntryPermission.class);
-
 	private final ContentManager _contentManager;
 	private final List<ContentPageEditorSidebarPanel>
 		_contentPageEditorSidebarPanels;
@@ -2414,6 +2410,7 @@ public class ContentPageEditorDisplayContext {
 	private ItemSelectorCriterion _imageItemSelectorCriterion;
 	private final ItemSelector _itemSelector;
 	private final JSONFactory _jsonFactory;
+	private final LaunchEntryPermission _launchEntryPermission;
 	private final LayoutLocalService _layoutLocalService;
 	private final LayoutPageTemplateEntryService
 		_layoutPageTemplateEntryService;
