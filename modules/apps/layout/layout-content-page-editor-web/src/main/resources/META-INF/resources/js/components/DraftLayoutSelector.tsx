@@ -8,7 +8,10 @@ import ClayDropDown from '@clayui/drop-down';
 import ClayIcon from '@clayui/icon';
 import ClayLabel from '@clayui/label';
 import classNames from 'classnames';
-import React, {useState} from 'react';
+import {fetch} from 'frontend-js-web';
+import React, {useEffect, useState} from 'react';
+
+import {DRAFT_LAYOUTS_UPDATED_EVENT} from '../../page_editor/app/config/constants/draftLayoutsUpdatedEvent';
 
 import './DraftLayoutSelector.scss';
 
@@ -23,6 +26,7 @@ interface DraftLayout {
 
 interface Props {
 	draftLayouts: DraftLayout[];
+	getDraftLayoutsURL: string;
 }
 
 const WORKFLOW_STATUS_DRAFT = 2;
@@ -73,16 +77,38 @@ function LaunchSetStatusLabel({launchSetStatus}: {launchSetStatus: number}) {
 	);
 }
 
-export default function DraftLayoutSelector({draftLayouts}: Props) {
+export default function DraftLayoutSelector({
+	draftLayouts: initialDraftLayouts,
+	getDraftLayoutsURL,
+}: Props) {
 	const [active, setActive] = useState(false);
+	const [draftLayouts, setDraftLayouts] = useState(initialDraftLayouts);
+
+	useEffect(() => {
+		const loadDraftLayouts = async () => {
+			const response = await fetch(getDraftLayoutsURL);
+
+			if (!response.ok) {
+				return;
+			}
+
+			setDraftLayouts(await response.json());
+		};
+
+		Liferay.on(DRAFT_LAYOUTS_UPDATED_EVENT, loadDraftLayouts);
+
+		return () => {
+			Liferay.detach(DRAFT_LAYOUTS_UPDATED_EVENT, loadDraftLayouts);
+		};
+	}, [getDraftLayoutsURL]);
+
+	if (draftLayouts.length < 2) {
+		return null;
+	}
 
 	const current =
 		draftLayouts.find((draftLayout) => draftLayout.active) ??
 		draftLayouts[0];
-
-	if (!current) {
-		return null;
-	}
 
 	return (
 		<ClayDropDown

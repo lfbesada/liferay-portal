@@ -20,6 +20,7 @@ import {fetch} from 'frontend-js-web';
 import React, {useEffect, useRef, useState} from 'react';
 
 import * as Actions from '../actions/index';
+import {DRAFT_LAYOUTS_UPDATED_EVENT} from '../config/constants/draftLayoutsUpdatedEvent';
 import {LAYOUT_TYPES} from '../config/constants/layoutTypes';
 import {SERVICE_NETWORK_STATUS_TYPES} from '../config/constants/serviceNetworkStatusTypes';
 import {config} from '../config/index';
@@ -265,8 +266,15 @@ function ToolbarBody({className}: {className?: string}) {
 							config.layoutType === LAYOUT_TYPES.content &&
 							!config.isCMS &&
 							!config.singleSegmentsExperienceMode
-								? () => {
-										openAddToLaunchModal(payload);
+								? async () => {
+										const result =
+											await openAddToLaunchModal(payload);
+
+										if (result) {
+											Liferay.fire(
+												DRAFT_LAYOUTS_UPDATED_EVENT
+											);
+										}
 									}
 								: undefined
 						}
