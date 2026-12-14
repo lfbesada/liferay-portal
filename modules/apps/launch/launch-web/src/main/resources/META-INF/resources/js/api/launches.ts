@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import {fetch} from 'frontend-js-web';
+import {addParams, fetch} from 'frontend-js-web';
 
 const DEFAULT_HEADERS = {
 	'Content-Type': 'application/json',
@@ -153,6 +153,30 @@ export async function createLaunchEntry({
 	}
 
 	return response.json();
+}
+
+export async function getLaunchEntryEditURL(
+	launchEntryId: number
+): Promise<string | null> {
+	try {
+		const response = await fetch(
+			addParams(
+				{launchEntryId, redirect: window.location.href},
+				`${Liferay.ThemeDisplay.getPathMain()}/portal/get_launch_entry_edit_url`
+			)
+		);
+
+		if (!response.ok) {
+			return null;
+		}
+
+		const {editURL} = await response.json();
+
+		return editURL ?? null;
+	}
+	catch (error) {
+		return null;
+	}
 }
 
 export async function getLaunch(id: number): Promise<Launch> {
