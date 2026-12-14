@@ -25,14 +25,15 @@ export class LaunchItemSelectorPage {
 		this.searchInput = this.dialog.getByPlaceholder('Search');
 	}
 
-	async addToLaunch(launchName: string) {
+	async addToLaunch(launchName: string, {autoClose = true} = {}) {
 		await this._row(launchName).getByRole('radio').check();
 
 		await this.addToLaunchButton.click();
 
 		await waitForAlert(
 			this.page,
-			`Success:The item was added to ${launchName}.`
+			`Success:The item was added to ${launchName}.`,
+			{autoClose}
 		);
 	}
 

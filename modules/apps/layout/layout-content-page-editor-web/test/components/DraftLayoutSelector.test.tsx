@@ -4,11 +4,13 @@
  */
 
 import '@testing-library/jest-dom';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {fetch} from 'frontend-js-web';
 import React from 'react';
 
 import DraftLayoutSelector from '../../src/main/resources/META-INF/resources/js/components/DraftLayoutSelector';
+import {DRAFT_LAYOUTS_UPDATED_EVENT} from '../../src/main/resources/META-INF/resources/page_editor/app/config/constants/draftLayoutsUpdatedEvent';
 
 const WORKFLOW_STATUS_ANY = -1;
 const WORKFLOW_STATUS_DRAFT = 2;
@@ -48,39 +50,68 @@ const SCHEDULED_LAUNCH_SET_DRAFT = {
 	launchSetStatus: WORKFLOW_STATUS_SCHEDULED,
 };
 
+function renderDraftLayoutSelector(
+	draftLayouts: React.ComponentProps<
+		typeof DraftLayoutSelector
+	>['draftLayouts']
+) {
+	return render(
+		<DraftLayoutSelector
+			draftLayouts={draftLayouts}
+			getDraftLayoutsURL="/get_draft_layouts"
+		/>
+	);
+}
+
 describe('DraftLayoutSelector', () => {
+	beforeEach(() => {
+		jest.clearAllMocks();
+	});
+
 	it('renders nothing when there are no draft layouts', () => {
-		const {container} = render(<DraftLayoutSelector draftLayouts={[]} />);
+		const {container} = renderDraftLayoutSelector([]);
 
 		expect(container).toBeEmptyDOMElement();
 	});
 
 	it('renders the active draft label on the trigger', () => {
-		render(
-			<DraftLayoutSelector
-				draftLayouts={[MAIN_DRAFT, LAUNCH_SET_DRAFT]}
-			/>
-		);
+		renderDraftLayoutSelector([MAIN_DRAFT, LAUNCH_SET_DRAFT]);
 
 		expect(
 			screen.getByLabelText('select-draft', {selector: 'button'})
 		).toHaveTextContent('Main');
 	});
 
-	it('does not render a divider when there is a single draft', async () => {
-		render(<DraftLayoutSelector draftLayouts={[MAIN_DRAFT]} />);
+	it('renders nothing when there is only the main draft', () => {
+		const {container} = renderDraftLayoutSelector([MAIN_DRAFT]);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it('reloads the draft layouts when they are updated', async () => {
+		renderDraftLayoutSelector([MAIN_DRAFT]);
+
+		(fetch as jest.Mock).mockResolvedValueOnce({
+			json: () => Promise.resolve([MAIN_DRAFT, LAUNCH_SET_DRAFT]),
+			ok: true,
+		});
+
+		const [, loadDraftLayouts] =
+			(Liferay.on as jest.Mock).mock.calls.find(
+				([event]) => event === DRAFT_LAYOUTS_UPDATED_EVENT
+			) ?? [];
+
+		await act(async () => {
+			await loadDraftLayouts();
+		});
 
 		await userEvent.click(screen.getByLabelText('select-draft'));
 
-		expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+		expect(screen.getByText('Launch A')).toBeInTheDocument();
 	});
 
 	it('renders a divider after the first item when there is more than one', async () => {
-		render(
-			<DraftLayoutSelector
-				draftLayouts={[MAIN_DRAFT, LAUNCH_SET_DRAFT]}
-			/>
-		);
+		renderDraftLayoutSelector([MAIN_DRAFT, LAUNCH_SET_DRAFT]);
 
 		await userEvent.click(screen.getByLabelText('select-draft'));
 
@@ -88,15 +119,11 @@ describe('DraftLayoutSelector', () => {
 	});
 
 	it('marks the active item as active', async () => {
-		render(
-			<DraftLayoutSelector
-				draftLayouts={[
-					MAIN_DRAFT,
-					LAUNCH_SET_DRAFT,
-					SCHEDULED_LAUNCH_SET_DRAFT,
-				]}
-			/>
-		);
+		renderDraftLayoutSelector([
+			MAIN_DRAFT,
+			LAUNCH_SET_DRAFT,
+			SCHEDULED_LAUNCH_SET_DRAFT,
+		]);
 
 		await userEvent.click(screen.getByLabelText('select-draft'));
 
@@ -111,11 +138,7 @@ describe('DraftLayoutSelector', () => {
 	});
 
 	it('marks a restricted item as disabled with no href', async () => {
-		render(
-			<DraftLayoutSelector
-				draftLayouts={[MAIN_DRAFT, RESTRICTED_DRAFT]}
-			/>
-		);
+		renderDraftLayoutSelector([MAIN_DRAFT, RESTRICTED_DRAFT]);
 
 		await userEvent.click(screen.getByLabelText('select-draft'));
 
@@ -132,11 +155,7 @@ describe('DraftLayoutSelector', () => {
 	});
 
 	it('exposes the href on a non-active non-disabled item', async () => {
-		render(
-			<DraftLayoutSelector
-				draftLayouts={[MAIN_DRAFT, LAUNCH_SET_DRAFT]}
-			/>
-		);
+		renderDraftLayoutSelector([MAIN_DRAFT, LAUNCH_SET_DRAFT]);
 
 		await userEvent.click(screen.getByLabelText('select-draft'));
 

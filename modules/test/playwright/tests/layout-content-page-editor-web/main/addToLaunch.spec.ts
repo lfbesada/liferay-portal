@@ -61,6 +61,12 @@ test(
 
 		await pageEditorPage.goto(layout, site.friendlyUrlPath);
 
+		const draftLayoutSelector = page.getByRole('button', {
+			name: 'Select Draft',
+		});
+
+		await expect(draftLayoutSelector).toBeHidden();
+
 		await clickAndExpectToBeVisible({
 			autoClick: true,
 			target: page.getByRole('menuitem', {name: 'Add to Launch'}),
@@ -72,10 +78,31 @@ test(
 
 		await launchItemSelectorPage.search(launchName);
 
-		await launchItemSelectorPage.addToLaunch(launchName);
+		await launchItemSelectorPage.addToLaunch(launchName, {
+			autoClose: false,
+		});
 
 		expect(
 			await apiHelpers.launch.getLaunchEntries(launchSet.id)
 		).toHaveLength(1);
+
+		await clickAndExpectToBeVisible({
+			target: page.getByRole('menuitem', {name: launchName}),
+			trigger: draftLayoutSelector,
+		});
+
+		await page.keyboard.press('Escape');
+
+		await page.getByRole('button', {exact: true, name: 'Edit'}).click();
+
+		await expect(page).toHaveURL(
+			new RegExp(`p_launch_set_id=${launchSet.id}`)
+		);
+
+		await expect(draftLayoutSelector).toHaveText(launchName);
+
+		await expect(
+			page.getByText(`The item was added to ${launchName}.`)
+		).toBeHidden();
 	}
 );
