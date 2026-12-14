@@ -186,7 +186,7 @@ public class DraftLayoutSelectorProductNavigationControlMenuEntryTest {
 		Layout draftLayout = _layoutLocalService.fetchDraftLayout(
 			layout.getPlid());
 
-		_testIsShow(false, draftLayout, Constants.EDIT);
+		_testIsShow(true, draftLayout, Constants.EDIT);
 
 		LayoutPageTemplateEntry layoutPageTemplateEntry =
 			LayoutPageTemplateTestUtil.addLayoutPageTemplateEntry(
