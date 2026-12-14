@@ -99,13 +99,23 @@ describe('openAddToLaunchModal', () => {
 
 		const {result} = await openLaunchItemSelector();
 
-		fetchMock.mockResponseOnce(JSON.stringify({id: 1}));
+		const launchEntry = {
+			baseVersionKey: ASSET.classVersion,
+			className: ASSET.className,
+			classPK: ASSET.classPK,
+			draftId: 123,
+			id: 1,
+			r_launchSetToLaunchEntries_l_launchSetId: LAUNCH.id,
+		};
+
+		fetchMock.mockResponseOnce(JSON.stringify(launchEntry));
+		fetchMock.mockResponseOnce(JSON.stringify({editURL: '/edit'}));
 
 		await confirmLaunch(LAUNCH);
 
 		await expect(result).resolves.toEqual({
 			launch: LAUNCH,
-			launchEntry: {id: 1},
+			launchEntry,
 		});
 
 		const [url, init] = fetchMock.mock.calls[1];
@@ -121,6 +131,7 @@ describe('openAddToLaunchModal', () => {
 		expect(
 			await screen.findByText('the-item-was-added-to-x')
 		).toBeInTheDocument();
+		expect(screen.getByRole('button', {name: 'edit'})).toBeInTheDocument();
 	});
 
 	it('resolves null when the Launch selector is closed without a selection', async () => {
