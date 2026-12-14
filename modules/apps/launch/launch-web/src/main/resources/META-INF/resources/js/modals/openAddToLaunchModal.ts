@@ -9,6 +9,7 @@ import {
 	Launch,
 	LaunchEntry,
 	createLaunchEntry,
+	getLaunchEntryEditURL,
 	listLaunchIdsForAsset,
 } from '../api/launches';
 import {openErrorToast, openSuccessToast} from '../util/toasts';
@@ -62,8 +63,16 @@ export default async function openAddToLaunchModal(
 			launchSetId: launch.id,
 		});
 
+		const editURL = await getLaunchEntryEditURL({
+			className: launchEntry.className,
+			classPK: launchEntry.classPK,
+			draftId: launchEntry.draftId,
+			launchSetId: launchEntry.r_launchSetToLaunchEntries_l_launchSetId,
+		});
+
 		openSuccessToast(
-			sub(Liferay.Language.get('the-item-was-added-to-x'), launch.name)
+			sub(Liferay.Language.get('the-item-was-added-to-x'), launch.name),
+			editURL
 		);
 
 		return {launch, launchEntry};
