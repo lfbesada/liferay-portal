@@ -5,33 +5,22 @@
 
 package com.liferay.layout.content.page.editor.web.internal.product.navigation.control.menu;
 
-import com.liferay.launch.set.details.LaunchSetDetails;
-import com.liferay.launch.set.details.provider.LaunchSetDetailsProvider;
-import com.liferay.launch.set.permission.LaunchSetPermission;
-import com.liferay.launch.url.provider.LaunchSetEditURLProvider;
+import com.liferay.layout.content.page.editor.constants.ContentPageEditorPortletKeys;
+import com.liferay.layout.content.page.editor.web.internal.manager.DraftLayoutSelectorManager;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
-import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
-import com.liferay.portal.kernel.json.JSONObject;
-import com.liferay.portal.kernel.json.JSONUtil;
-import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Layout;
-import com.liferay.portal.kernel.security.permission.ActionKeys;
-import com.liferay.portal.kernel.service.LayoutLocalService;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
-import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
-import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.template.react.renderer.ComponentDescriptor;
 import com.liferay.portal.template.react.renderer.ReactRenderer;
 import com.liferay.product.navigation.control.menu.BaseProductNavigationControlMenuEntry;
@@ -44,8 +33,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Writer;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 
 import org.osgi.service.component.annotations.Component;
@@ -92,6 +79,9 @@ public class DraftLayoutSelectorProductNavigationControlMenuEntry
 				HashMapBuilder.<String, Object>put(
 					"draftLayouts",
 					_getDraftLayoutsJSONArray(httpServletRequest)
+				).put(
+					"getDraftLayoutsURL",
+					_getDraftLayoutsURL(httpServletRequest)
 				).build(),
 				httpServletRequest, writer);
 		}
@@ -141,152 +131,33 @@ public class DraftLayoutSelectorProductNavigationControlMenuEntry
 			_layoutPageTemplateEntryLocalService.
 				fetchLayoutPageTemplateEntryByPlid(layout.getClassPK());
 
-		if ((layoutPageTemplateEntry != null) ||
-			!_hasLaunchSetDrafts(layout.getClassPK())) {
-
+		if (layoutPageTemplateEntry != null) {
 			return false;
 		}
 
 		return super.isShow(httpServletRequest);
 	}
 
-	private JSONObject _getDraftLayoutJSONObject(
-		boolean disabled, Layout draftLayout,
-		HttpServletRequest httpServletRequest, String label,
-		int launchSetStatus, ThemeDisplay themeDisplay) {
-
-		boolean active = draftLayout.getPlid() == themeDisplay.getPlid();
-
-		return JSONUtil.put(
-			"active", active
-		).put(
-			"disabled", disabled
-		).put(
-			"href",
-			() -> {
-				if (active || disabled) {
-					return null;
-				}
-
-				return _getEditURL(
-					draftLayout, httpServletRequest, themeDisplay);
-			}
-		).put(
-			"label", label
-		).put(
-			"launchSetId", draftLayout.getLaunchSetId()
-		).put(
-			"launchSetStatus", launchSetStatus
-		);
-	}
-
 	private JSONArray _getDraftLayoutsJSONArray(
 		HttpServletRequest httpServletRequest) {
 
+		return _draftLayoutSelectorManager.getDraftLayoutsJSONArray(
+			ParamUtil.getString(httpServletRequest, "p_l_back_url"),
+			ParamUtil.getString(httpServletRequest, "redirect"),
+			(ThemeDisplay)httpServletRequest.getAttribute(
+				WebKeys.THEME_DISPLAY));
+	}
+
+	private String _getDraftLayoutsURL(HttpServletRequest httpServletRequest) {
 		ThemeDisplay themeDisplay =
 			(ThemeDisplay)httpServletRequest.getAttribute(
 				WebKeys.THEME_DISPLAY);
 
-		Layout layout = themeDisplay.getLayout();
-
-		Layout draftLayout = layout;
-
-		if (layout.getLaunchSetId() > 0) {
-			draftLayout = _layoutLocalService.fetchDraftLayout(
-				layout.getClassPK());
-		}
-
-		return JSONUtil.concat(
-			JSONUtil.put(
-				_getDraftLayoutJSONObject(
-					false, draftLayout, httpServletRequest,
-					_language.get(httpServletRequest, "main"),
-					WorkflowConstants.STATUS_ANY, themeDisplay)),
-			_getLaunchSetDraftLayoutsJSONArray(
-				layout.getClassPK(), httpServletRequest, themeDisplay));
-	}
-
-	private String _getEditURL(
-			Layout draftLayout, HttpServletRequest httpServletRequest,
-			ThemeDisplay themeDisplay)
-		throws PortalException {
-
-		String editURL = _portal.getLayoutFullURL(draftLayout, themeDisplay);
-
-		String backURL = ParamUtil.getString(
-			httpServletRequest, "p_l_back_url");
-
-		if (Validator.isNotNull(backURL)) {
-			editURL = HttpComponentsUtil.addParameters(
-				editURL, "p_l_back_url", backURL);
-		}
-
-		String redirect = ParamUtil.getString(httpServletRequest, "redirect");
-
-		if (Validator.isNotNull(redirect)) {
-			editURL = HttpComponentsUtil.addParameters(
-				editURL, "redirect", redirect);
-		}
-
 		return HttpComponentsUtil.addParameters(
-			_launchSetEditURLProvider.getEditURL(
-				draftLayout.getLaunchSetId(), editURL),
-			"p_l_mode", Constants.EDIT);
-	}
-
-	private JSONArray _getLaunchSetDraftLayoutsJSONArray(
-		long classPK, HttpServletRequest httpServletRequest,
-		ThemeDisplay themeDisplay) {
-
-		String restrictedLaunchSetLabel = _language.get(
-			httpServletRequest, "restricted-launch");
-
-		List<JSONObject> launchSetDraftLayoutJSONObjects =
-			TransformUtil.transform(
-				_layoutLocalService.fetchDraftLayouts(classPK),
-				draftLayout -> {
-					long launchSetId = draftLayout.getLaunchSetId();
-
-					if (launchSetId <= 0) {
-						return null;
-					}
-
-					LaunchSetDetails launchSetDetails =
-						_launchSetDetailsProvider.fetchLaunchSetDetails(
-							launchSetId);
-
-					if (launchSetDetails == null) {
-						return null;
-					}
-
-					boolean disabled = !_launchSetPermission.contains(
-						themeDisplay.getPermissionChecker(), launchSetId,
-						ActionKeys.VIEW);
-
-					return _getDraftLayoutJSONObject(
-						disabled, draftLayout, httpServletRequest,
-						disabled ? restrictedLaunchSetLabel :
-							launchSetDetails.getName(),
-						disabled ? WorkflowConstants.STATUS_ANY :
-							launchSetDetails.getStatus(),
-						themeDisplay);
-				});
-
-		launchSetDraftLayoutJSONObjects.sort(
-			Comparator.comparing(
-				launchSetDraftLayoutJSONObject ->
-					launchSetDraftLayoutJSONObject.getString("label"),
-				String.CASE_INSENSITIVE_ORDER));
-
-		return JSONUtil.putAll(launchSetDraftLayoutJSONObjects.toArray());
-	}
-
-	private boolean _hasLaunchSetDrafts(long classPK) {
-		if (_layoutLocalService.getDraftLayoutsCount(classPK) > 1) {
-			return true;
-		}
-
-		return false;
+			themeDisplay.getURLCurrent(), "p_p_id",
+			ContentPageEditorPortletKeys.CONTENT_PAGE_EDITOR_PORTLET,
+			"p_p_lifecycle", "2", "p_p_resource_id",
+			"/layout_content_page_editor/get_draft_layouts");
 	}
 
 	private boolean _isEditMode(HttpServletRequest httpServletRequest) {
@@ -300,26 +171,11 @@ public class DraftLayoutSelectorProductNavigationControlMenuEntry
 		DraftLayoutSelectorProductNavigationControlMenuEntry.class);
 
 	@Reference
-	private Language _language;
-
-	@Reference
-	private LaunchSetDetailsProvider _launchSetDetailsProvider;
-
-	@Reference
-	private LaunchSetEditURLProvider _launchSetEditURLProvider;
-
-	@Reference
-	private LaunchSetPermission _launchSetPermission;
-
-	@Reference
-	private LayoutLocalService _layoutLocalService;
+	private DraftLayoutSelectorManager _draftLayoutSelectorManager;
 
 	@Reference
 	private LayoutPageTemplateEntryLocalService
 		_layoutPageTemplateEntryLocalService;
-
-	@Reference
-	private Portal _portal;
 
 	@Reference
 	private ReactRenderer _reactRenderer;
